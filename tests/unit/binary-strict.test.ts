@@ -63,7 +63,7 @@ describe("resolveCursorAgentBinaryStrict", () => {
       platform: "linux",
       existsSync: () => false,
       homedir: () => "/home/test",
-      env: {},
+      env: { PATH: "" },
     };
 
     const strictResult = resolveCursorAgentBinaryStrict(deps);
@@ -71,7 +71,7 @@ describe("resolveCursorAgentBinaryStrict", () => {
     
     // Both should return the same fallback value
     expect(strictResult).toBe(plainResult);
-    expect(strictResult).toBe("cursor-agent");
+    expect(strictResult).toBe("agent");
   });
 
   it("Scenario D: darwin + binary not found → returns plain resolver value (no throw)", () => {
@@ -79,14 +79,14 @@ describe("resolveCursorAgentBinaryStrict", () => {
       platform: "darwin",
       existsSync: () => false,
       homedir: () => "/Users/test",
-      env: {},
+      env: { PATH: "" },
     };
 
     const strictResult = resolveCursorAgentBinaryStrict(deps);
     const plainResult = resolveCursorAgentBinary(deps);
     
     expect(strictResult).toBe(plainResult);
-    expect(strictResult).toBe("cursor-agent");
+    expect(strictResult).toBe("agent");
   });
 
   it("Scenario D: linux + binary found → returns known path (no throw)", () => {
@@ -99,6 +99,20 @@ describe("resolveCursorAgentBinaryStrict", () => {
 
     const result = resolveCursorAgentBinaryStrict(deps);
     expect(result).toBe("/home/test/.cursor-agent/cursor-agent");
+  });
+
+  it("Scenario D: linux + agent known path preferred over cursor-agent", () => {
+    const deps: BinaryDeps = {
+      platform: "linux",
+      existsSync: (path) =>
+        path === "/home/test/.cursor-agent/agent" ||
+        path === "/home/test/.cursor-agent/cursor-agent",
+      homedir: () => "/home/test",
+      env: {},
+    };
+
+    const result = resolveCursorAgentBinaryStrict(deps);
+    expect(result).toBe("/home/test/.cursor-agent/agent");
   });
 
   it("env override takes precedence on all platforms", () => {
