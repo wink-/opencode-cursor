@@ -13,14 +13,24 @@ describe("resolveCursorAgentBinary", () => {
     expect(result).toBe("/custom/cursor-agent");
   });
 
+  test("env override wins over agent and cursor-agent known paths", () => {
+    const result = resolveCursorAgentBinary({
+      platform: "linux",
+      env: { CURSOR_AGENT_EXECUTABLE: "/custom/agent" },
+      existsSync: () => true,
+      homedir: () => "/home/user",
+    });
+    expect(result).toBe("/custom/agent");
+  });
+
   test("empty env override falls through to platform logic", () => {
     const result = resolveCursorAgentBinary({
       platform: "linux",
-      env: { CURSOR_AGENT_EXECUTABLE: "" },
+      env: { CURSOR_AGENT_EXECUTABLE: "", PATH: "" },
       existsSync: neverExists,
       homedir: () => "/home/user",
     });
-    expect(result).toBe("cursor-agent");
+    expect(result).toBe("agent");
   });
 
   test("win32: known path exists -> returns full .cmd path", () => {
@@ -53,17 +63,39 @@ describe("resolveCursorAgentBinary", () => {
     expect(result).toBe("cursor-agent.cmd");
   });
 
-  test("linux: first known path exists -> returns ~/.cursor-agent path", () => {
+  test("linux: agent known path preferred over cursor-agent known path", () => {
     const result = resolveCursorAgentBinary({
       platform: "linux",
       env: {},
-      existsSync: (p) => p.includes(".cursor-agent"),
+      existsSync: (p) =>
+        p === "/home/user/.cursor-agent/agent" ||
+        p === "/home/user/.cursor-agent/cursor-agent",
+      homedir: () => "/home/user",
+    });
+    expect(result).toBe("/home/user/.cursor-agent/agent");
+  });
+
+  test("linux: only cursor-agent known path exists -> returns that path", () => {
+    const result = resolveCursorAgentBinary({
+      platform: "linux",
+      env: {},
+      existsSync: (p) => p === "/home/user/.cursor-agent/cursor-agent",
       homedir: () => "/home/user",
     });
     expect(result).toBe("/home/user/.cursor-agent/cursor-agent");
   });
 
-  test("linux: first missing, second exists -> returns /usr/local/bin path", () => {
+  test("linux: first missing, second agent exists -> returns /usr/local/bin/agent", () => {
+    const result = resolveCursorAgentBinary({
+      platform: "linux",
+      env: {},
+      existsSync: (p) => p === "/usr/local/bin/agent",
+      homedir: () => "/home/user",
+    });
+    expect(result).toBe("/usr/local/bin/agent");
+  });
+
+  test("linux: agent known missing, /usr/local/bin/cursor-agent exists", () => {
     const result = resolveCursorAgentBinary({
       platform: "linux",
       env: {},
@@ -73,24 +105,57 @@ describe("resolveCursorAgentBinary", () => {
     expect(result).toBe("/usr/local/bin/cursor-agent");
   });
 
-  test("linux: neither path exists -> falls back to bare cursor-agent", () => {
+  test("linux: no known path, PATH has agent (and cursor-agent) -> prefers agent", () => {
     const result = resolveCursorAgentBinary({
       platform: "linux",
-      env: {},
+      env: { PATH: "/opt/bin:/usr/bin" },
+      existsSync: (p) =>
+        p === "/opt/bin/agent" || p === "/usr/bin/cursor-agent",
+      homedir: () => "/home/user",
+    });
+    expect(result).toBe("/opt/bin/agent");
+  });
+
+  test("linux: no known path, PATH has only cursor-agent -> returns that path", () => {
+    const result = resolveCursorAgentBinary({
+      platform: "linux",
+      env: { PATH: "/usr/bin" },
+      existsSync: (p) => p === "/usr/bin/cursor-agent",
+      homedir: () => "/home/user",
+    });
+    expect(result).toBe("/usr/bin/cursor-agent");
+  });
+
+  test("linux: neither known path nor PATH entries -> falls back to bare agent", () => {
+    const result = resolveCursorAgentBinary({
+      platform: "linux",
+      env: { PATH: "" },
       existsSync: neverExists,
       homedir: () => "/home/user",
     });
-    expect(result).toBe("cursor-agent");
+    expect(result).toBe("agent");
   });
 
-  test("darwin: neither path exists -> falls back to cursor-agent (not .cmd)", () => {
+  test("darwin: neither path exists -> falls back to agent (not .cmd)", () => {
     const result = resolveCursorAgentBinary({
       platform: "darwin",
-      env: {},
+      env: { PATH: "" },
       existsSync: neverExists,
       homedir: () => "/Users/user",
     });
-    expect(result).toBe("cursor-agent");
+    expect(result).toBe("agent");
+  });
+
+  test("darwin: agent known path preferred when both exist", () => {
+    const result = resolveCursorAgentBinary({
+      platform: "darwin",
+      env: {},
+      existsSync: (p) =>
+        p === "/Users/user/.cursor-agent/agent" ||
+        p === "/Users/user/.cursor-agent/cursor-agent",
+      homedir: () => "/Users/user",
+    });
+    expect(result).toBe("/Users/user/.cursor-agent/agent");
   });
 });
 

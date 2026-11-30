@@ -160,7 +160,7 @@ else
     echo "Go not found; using shell-only install."
     echo ""
 
-    if ! command -v cursor-agent &>/dev/null; then
+    if ! command -v agent &>/dev/null && ! command -v cursor-agent &>/dev/null; then
         echo "Error: cursor-agent is not installed. Install with: curl -fsSL https://cursor.com/install | bash"
         exit 1
     fi

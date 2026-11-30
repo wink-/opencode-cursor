@@ -13,7 +13,7 @@
 </p>
 
 > [!WARNING]
-> **This is a maintained fork** ([wink-/opencode-cursor](https://github.com/wink-/opencode-cursor)) of [Nomadcxx/opencode-cursor](https://github.com/Nomadcxx/opencode-cursor), which has been dormant since 2026-08-27. It fixes OpenCode **v2.0.14** compatibility (plugin load failures), adds perf defaults (agent pool, session resume, workspace trust), and a config-driven **SDK backend** using a Cursor API key (~2s warm requests vs ~8-11s via the cursor-agent CLI).
+> **This is a maintained fork** ([wink-/opencode-cursor](https://github.com/wink-/opencode-cursor)) of [Nomadcxx/opencode-cursor](https://github.com/Nomadcxx/opencode-cursor), which has been dormant since 2026-08-27. It fixes OpenCode **v2.0.14** compatibility (plugin load failures), adds perf defaults (agent pool, session resume, workspace trust), and a config-driven **SDK backend** using a Cursor API key (~2s warm requests vs ~8-11s via the `agent` CLI; `cursor-agent` is an alias).
 >
 > Versions are suffixed `2.5.8-fork.N`. Install from git (no bun needed, `dist/` is tracked):
 >
@@ -26,11 +26,11 @@
 
 `open-cursor` connects OpenCode to the models available through your Cursor
 subscription. It translates prompts, streaming responses, thinking, and tool
-calls between OpenCode and `cursor-agent`.
+calls between OpenCode and `agent` (the Cursor/Grok Build CLI; `cursor-agent` is an alias).
 
 ## Installation
 
-You need OpenCode, a Cursor subscription, and the `cursor-agent` command.
+You need OpenCode, a Cursor subscription, and the `agent` command (`cursor-agent` also works).
 
 Install the package and configure OpenCode:
 
@@ -42,7 +42,7 @@ open-cursor install
 Authenticate and verify the provider:
 
 ```bash
-cursor-agent login
+agent login
 opencode models | grep cursor-acp
 ```
 

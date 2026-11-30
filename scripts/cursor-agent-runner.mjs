@@ -2,18 +2,21 @@
 /**
  * cursor-agent-runner.mjs
  *
- * Persistent Node runner for cursor-agent --print invocations.
+ * Persistent Node runner for agent --print invocations (`cursor-agent` is a
+ * fallback/alias for the same Cursor/Grok Build CLI binary).
  * Reads NDJSON from stdin:
  *   {"id":"<string>","model":"...","cwd":"...","prompt":"...","resumeChatId?":"...","force?":bool,"cursorAgent?":"..."}
  * Emits wrapped NDJSON to stdout:
  *   {"id":"<id>","event":{...StreamJsonEvent...}}
  *   {"id":"<id>","done":true,"exitCode":0|1}
  *
- * Requests are processed serially (one cursor-agent child at a time).
+ * Requests are processed serially (one agent child at a time).
  * Diagnostics go to stderr only.
  */
 
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const RESUME_CHAT_ID_SAFE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -47,8 +50,27 @@ function emitStderr(id, text) {
   writeProtocolLine(JSON.stringify({ id, stderr: text }) + "\n");
 }
 
+/**
+ * Prefer `agent` on PATH, then `cursor-agent`, else bare `"agent"`.
+ * Injectable deps keep this standalone runner testable without importing TS.
+ */
+function resolveDefaultAgentBinary(deps = {}) {
+  const pathEnv = deps.pathEnv ?? process.env.PATH ?? "";
+  const checkExists = deps.existsSync ?? existsSync;
+  const pathDirs = pathEnv.split(":").filter(Boolean);
+  for (const name of ["agent", "cursor-agent"]) {
+    for (const dir of pathDirs) {
+      const candidate = join(dir, name);
+      if (checkExists(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return "agent";
+}
+
 // In-flight request tracking for cancellation. Requests are processed
-// serially (one cursor-agent child at a time), so at most one child is
+// serially (one agent child at a time), so at most one child is
 // active at any moment. Set in handleRequest on spawn, cleared on child
 // close/error, and read by cancelRequest to kill the active child.
 let currentRequest = null;
@@ -68,7 +90,10 @@ async function handleRequest(request) {
     return;
   }
 
-  const binary = typeof cursorAgent === "string" && cursorAgent.trim() ? cursorAgent.trim() : "cursor-agent";
+  const binary =
+    typeof cursorAgent === "string" && cursorAgent.trim()
+      ? cursorAgent.trim()
+      : resolveDefaultAgentBinary();
   const args = [
     "--print",
     "--output-format",
@@ -276,4 +301,4 @@ if (RUNNING_AS_MAIN) {
   });
 }
 
-export { RESUME_CHAT_ID_SAFE_RE, emitDone, emitEvent, emitErrorEvent };
+export { RESUME_CHAT_ID_SAFE_RE, emitDone, emitEvent, emitErrorEvent, resolveDefaultAgentBinary };
